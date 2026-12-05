@@ -11,7 +11,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="icon" href="./icon-192.png">
-<title>Min LP-samling v3.4</title>
+<title>Min LP-samling v3.5</title>
 <style>
 :root{--bg:#f2f5f3;--card:#fff;--text:#17211e;--muted:#68756f;--line:#dce5e0;--green:#196b57;--green-dark:#153a32;--green2:#2d9479;--soft:#e8f4ef;--gold:#bd9559;--danger:#b64040;--shadow:0 10px 30px rgba(21,58,50,.09);--radius:20px}
 *{box-sizing:border-box}html{background:var(--bg)}body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}button,input,select{font:inherit}button{cursor:pointer}button:disabled{opacity:.55;cursor:not-allowed}
@@ -66,7 +66,7 @@ dialog{background:#171817;color:#f5efe6;border:1px solid #4b3e30}.modal-head,.mo
 </style>
 </head>
 <body>
-<header><div class="header-inner"><div class="title-wrap"><div class="logo" aria-hidden="true"></div><div><h1>Min LP-samling</h1><div class="subtitle">Din digitale platehylle</div><div class="header-stats" aria-label="Oversikt over samlingen"><span><strong id="artistCount">0</strong> artister</span><span class="dot">•</span><span><strong id="totalCount">0</strong> LP-er</span><span class="dot">•</span><span><strong id="signedCount">0</strong> signerte</span></div></div></div><div class="version" aria-label="Appversjon">VERSJON 3.4</div></div></header>
+<header><div class="header-inner"><div class="title-wrap"><div class="logo" aria-hidden="true"></div><div><h1>Min LP-samling</h1><div class="subtitle">Din digitale platehylle</div><div class="header-stats" aria-label="Oversikt over samlingen"><span><strong id="artistCount">0</strong> artister</span><span class="dot">•</span><span><strong id="totalCount">0</strong> LP-er</span><span class="dot">•</span><span><strong id="signedCount">0</strong> signerte</span></div></div></div><div class="version" aria-label="Appversjon">VERSJON 3.5</div></div></header>
 <main>
 <div class="toolbar"><div class="search-card"><div class="search-row"><div class="search-box"><span class="search-icon">⌕</span><input id="search" type="search" autocomplete="off" placeholder="Søk etter artist, band eller album"><button type="button" class="clear-search" id="clearSearch" aria-label="Tøm søk">×</button></div><button type="button" class="btn surprise-btn" id="surpriseAlbum" aria-label="Velg en tilfeldig LP">Overrask meg</button><button type="button" class="btn primary add-btn" id="addAlbum" aria-label="Legg til LP">+</button></div><div class="suggestions" id="suggestions"></div></div></div>
 <div class="install" id="installBanner"><p>Installer appen på startskjermen for rask tilgang.</p><button type="button" class="btn primary" id="installApp">Installer</button></div>
@@ -103,7 +103,7 @@ dialog{background:#171817;color:#f5efe6;border:1px solid #4b3e30}.modal-head,.mo
 
 <dialog id="surpriseDialog">
 <div class="modal-head"><strong>Overrask meg</strong><button type="button" class="iconbtn" data-close="surpriseDialog">×</button></div>
-<div class="modal-body surprise-stage"><div id="surpriseFilters" style="display:grid;gap:9px;margin-bottom:14px;text-align:left"><label>Terningkast <select id="surpriseRating"><option value="0">Alle</option><option value="4">4 eller bedre</option><option value="5">5 eller bedre</option><option value="6">Kun 6</option></select></label><label>Sjanger <select id="surpriseGenre"><option value="">Alle sjangre</option></select></label><label><input type="checkbox" id="surpriseSigned"> Kun signerte</label><button type="button" class="btn primary" id="runSurprise">Trekk tilfeldig LP</button></div>
+<div class="modal-body surprise-stage"><div id="surpriseFilters" style="display:grid;gap:9px;margin-bottom:14px;text-align:left"><label>Terningkast <select id="surpriseRating"><option value="0">Alle (også uvurderte)</option><option value="1">Alle vurderte</option><option value="2">2 eller bedre</option><option value="3">3 eller bedre</option><option value="4">4 eller bedre</option><option value="5">5 eller bedre</option><option value="6">Kun 6</option></select></label><label>Sjanger <select id="surpriseGenre"><option value="">Alle sjangre</option></select></label><label><input type="checkbox" id="surpriseSigned"> Kun signerte</label><button type="button" class="btn primary" id="runSurprise">Trekk tilfeldig LP</button></div>
 <div>
 <div class="surprise-machine" id="surpriseMachine"><div class="surprise-record"></div><div class="surprise-sleeve" id="surpriseSleeve"><img id="surpriseCover" alt="Cover til tilfeldig valgt LP"></div></div>
 <div class="surprise-wait" id="surpriseWait">Klar for et tilfeldig valg?</div>
@@ -291,12 +291,13 @@ async function migrateOldIndexedDB(){
 
 function getSurpriseHistory(){try{const x=JSON.parse(localStorage.getItem(SURPRISE_HISTORY_KEY)||'[]');return Array.isArray(x)?x.slice(0,10):[]}catch(_){return []}}
 function saveSurpriseHistory(ids){try{localStorage.setItem(SURPRISE_HISTORY_KEY,JSON.stringify(ids.slice(0,10)))}catch(_){}}
+function matchesSurpriseFilters(a,minimum,genre,signed){const rating=Number(a.rating);return (minimum===0||(Number.isInteger(rating)&&rating>=minimum&&rating<=6))&&(!genre||(Array.isArray(a.genres)?a.genres:[a.genre].filter(Boolean)).includes(genre))&&(!signed||!!a.signed)}
 function pickSurpriseAlbum(){
  loadAlbums();
  if(!albums.length){toast('Du må registrere minst én LP først.');return null}
  const history=getSurpriseHistory();
  const minimum=Number($('#surpriseRating').value)||0,genre=$('#surpriseGenre').value,signed=$('#surpriseSigned').checked;
- const eligible=albums.filter(a=>(!minimum||Number(a.rating)>=minimum)&&(!genre||(Array.isArray(a.genres)?a.genres:[a.genre].filter(Boolean)).includes(genre))&&(!signed||a.signed));
+ const eligible=albums.filter(a=>matchesSurpriseFilters(a,minimum,genre,signed));
  if(!eligible.length){toast('Ingen plater passer filtrene.');return null}
  let pool=eligible.filter(a=>!history.includes(a.id));
  if(!pool.length){const last=history[0];pool=eligible.filter(a=>a.id!==last)}
@@ -312,7 +313,7 @@ function startSurprise(){
  clearTimeout(surpriseTimer);
  const machine=$('#surpriseMachine'),result=$('#surpriseResult'),wait=$('#surpriseWait');
  $('#surpriseCover').src=imageSrc(chosen)||placeholderSVG();$('#surpriseCover').alt=`Cover til ${chosen.title}`;
- $('#surpriseTitle').textContent=chosen.title;$('#surpriseArtist').textContent=chosen.artist+(chosen.signed?' · Signert':'');
+ $('#surpriseTitle').textContent=chosen.title;$('#surpriseArtist').textContent=chosen.artist+(chosen.signed?' · Signert':'')+(Number(chosen.rating)>=1&&Number(chosen.rating)<=6?' · Terningkast '+Number(chosen.rating):' · Ikke vurdert');
  $('#surpriseFilters').style.display='none';machine.className='surprise-machine approaching';result.classList.remove('show');wait.textContent='';
  if(!$('#surpriseDialog').open)$('#surpriseDialog').showModal();
  surpriseTimer=setTimeout(()=>{machine.className='surprise-machine record-out'},1050);
@@ -322,7 +323,7 @@ function startSurprise(){
 $$('[data-close]').forEach(b=>b.onclick=()=>$('#'+b.dataset.close).close());$('#addAlbum').onclick=openAdd;$('#surpriseAlbum').onclick=showSurpriseFilters;$('#runSurprise').onclick=startSurprise;$('#drawAgain').onclick=()=>{$('#surpriseFilters').style.display='grid';$('#surpriseResult').classList.remove('show')};$('#chooseAlbum').onclick=()=>$('#surpriseDialog').close();$('#saveAlbum').onclick=saveAlbum;$('#addGenre').onclick=()=>{const g=$('#customGenre').value.trim();if(g){setSelectedGenres([...chosenGenres,g]);$('#customGenre').value=''}};$('#deleteAlbum').onclick=deleteAlbum;$('#findCover').onclick=findDigitalCover;$('#openBulkArtist').onclick=()=>openBulkArtist();$('#searchArtistAlbums').onclick=searchArtistAlbums;$('#bulkArtistInput').onkeydown=e=>{if(e.key==='Enter')searchArtistAlbums()};$('#saveSelectedAlbums').onclick=saveSelectedAlbums;$$('[data-view]').forEach(b=>b.onclick=()=>{activeView=b.dataset.view;selectedArtist='';syncViewButtons();render()});$('#cameraInput').onchange=e=>handleFile(e.target.files[0]);$('#fileInput').onchange=e=>handleFile(e.target.files[0]);$('#removeCover').onclick=()=>{workingCover=null;selectedOnlineUrl='';updatePreview()};$('#search').oninput=()=>{render();renderSuggestions()};$('#search').onfocus=renderSuggestions;$('#clearSearch').onclick=()=>{$('#search').value='';renderSuggestions();render();$('#search').focus()};document.addEventListener('click',e=>{if(!e.target.closest('.search-card'))$('#suggestions').classList.remove('show')});$$('[data-filter]').forEach(b=>b.onclick=()=>{activeFilter=b.dataset.filter;$$('[data-filter]').forEach(x=>x.classList.toggle('active',x===b));render()});$$('[data-sort]').forEach(b=>b.onclick=()=>{activeSort=b.dataset.sort;$$('[data-sort]').forEach(x=>x.classList.toggle('active',x===b));render()});$('#backupBtn').onclick=()=>$('#backupDialog').showModal();$('#exportData').onclick=exportData;$('#importData').onchange=e=>importData(e.target.files[0]);
 let swRegistration=null;
 if('serviceWorker'in navigator){
- addEventListener('load',async()=>{try{swRegistration=await navigator.serviceWorker.register('./service-worker.js?v=3.4',{updateViaCache:'none'});await swRegistration.update()}catch(e){console.warn(e)}});
+ addEventListener('load',async()=>{try{swRegistration=await navigator.serviceWorker.register('./service-worker.js?v=3.5',{updateViaCache:'none'});await swRegistration.update()}catch(e){console.warn(e)}});
  navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload());
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')swRegistration?.update().catch(()=>{})});
 }
